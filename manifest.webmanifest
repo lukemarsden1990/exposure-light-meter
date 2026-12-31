@@ -1,0 +1,10 @@
+{
+  "name": "Exposure — Film Light Meter",
+  "short_name": "Exposure",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#191919",
+  "theme_color": "#191919",
+  "description": "A minimalist reflective light meter for film photography.",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}

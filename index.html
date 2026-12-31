@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#191919">
+<meta name="description" content="A minimalist reflective light meter for film photography.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Exposure — Film Light Meter</title>
+<style>
+:root{color-scheme:dark;--bg:#191919;--panel:#252525;--panel2:#30302e;--cream:#eee8dc;--muted:#aaa398;--red:#b34b3d;--line:#45433f}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--cream);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.01em}
+main{max-width:540px;margin:auto;padding:18px 18px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;margin:5px 2px 18px}
+.brand{font-family:Georgia,serif;font-size:24px;letter-spacing:.17em}.sub{font-size:10px;color:var(--muted);letter-spacing:.19em;margin-top:3px}
+.status{font-size:10px;letter-spacing:.13em;color:#c8bda9;border:1px solid var(--line);padding:7px 9px;border-radius:20px}
+.preview-wrap{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-bottom:15px}
+.preview{height:112px;background:#292929;border-radius:12px;overflow:hidden;position:relative;border:1px solid var(--line)}
+video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)}
+#previewFallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;padding:10px}
+.camera-actions{display:flex;flex-direction:column;gap:8px}
+button,select{font:inherit;color:var(--cream);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+button{cursor:pointer}button.primary{background:var(--red);border-color:var(--red);font-weight:600}button:disabled{opacity:.5}
+.reading{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:19px 17px 16px;text-align:center}
+.eyebrow{font-size:10px;letter-spacing:.2em;color:var(--muted)}
+#shutter{font-family:Georgia,serif;font-size:clamp(54px,15vw,76px);line-height:1.12;margin:8px 0 13px;font-variant-numeric:tabular-nums}
+.exposure-row{display:flex;justify-content:center;gap:34px}.value{font-family:Georgia,serif;font-size:27px}.label{font-size:9px;letter-spacing:.17em;color:var(--muted);margin-top:3px}
+.evline{display:flex;justify-content:space-between;margin:18px 2px 7px;font-size:11px;color:var(--muted)}
+.track{height:5px;background:#4a4843;border-radius:9px;position:relative;margin:0 2px 6px}
+.track:before{content:"";position:absolute;left:50%;top:-4px;width:2px;height:13px;background:#eee8dc}
+#evDot{position:absolute;top:-4px;width:2px;height:13px;background:var(--red);left:50%;transition:left .12s}
+.small-read{font-size:11px;color:var(--muted);margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.control{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px}
+.control label{display:block;font-size:10px;letter-spacing:.16em;color:var(--muted);margin-bottom:8px}
+.control select{width:100%;background:#30302e}
+.full{grid-column:1/-1}
+.comp-row{display:flex;align-items:center;gap:10px}.comp-row input{width:100%;accent-color:var(--red)}
+.comp-val{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.modes{display:flex;gap:7px}.modes button{flex:1;padding:9px 5px;font-size:11px}.modes button.active{border-color:var(--red);background:#4a2d29}
+.footer{font-size:10px;line-height:1.5;color:var(--muted);margin:15px 3px 0}
+#message{font-size:11px;color:#d5b6a9;min-height:16px;margin-top:8px}
+@media(min-width:440px){main{padding-top:25px}.preview{height:125px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="brand">EXPOSURE</div><div class="sub">A FILM PHOTOGRAPHY METER</div></div><div class="status" id="status">CAMERA OFF</div></header>
+<section class="preview-wrap">
+  <div class="preview"><video id="video" autoplay muted playsinline></video><div id="previewFallback">Live preview will appear here<br>when you start the camera</div></div>
+  <div class="camera-actions"><button class="primary" id="cameraBtn">Start camera</button><button id="flipBtn">Flip camera</button></div>
+</section>
+<section class="reading">
+  <div class="eyebrow">SUGGESTED SHUTTER SPEED</div>
+  <div id="shutter">—</div>
+  <div class="exposure-row">
+    <div><div class="value" id="apertureOut">f/8</div><div class="label">APERTURE</div></div>
+    <div><div class="value" id="isoOut">400</div><div class="label">ISO</div></div>
+  </div>
+  <div class="evline"><span>−2 EV</span><span>0</span><span>+2 EV</span></div>
+  <div class="track"><div id="evDot"></div></div>
+  <div class="small-read" id="evReadout">Waiting for camera measurement</div>
+</section>
+<section class="grid">
+ <div class="control"><label for="iso">FILM ISO</label><select id="iso">
+  <option>25</option><option>50</option><option>100</option><option>125</option><option>200</option><option selected>400</option><option>800</option><option>1600</option><option>3200</option><option>6400</option>
+ </select></div>
+ <div class="control"><label for="aperture">APERTURE</label><select id="aperture">
+  <option>1</option><option>1.4</option><option>2</option><option>2.8</option><option>4</option><option>5.6</option><option selected>8</option><option>11</option><option>16</option><option>22</option><option>32</option>
+ </select></div>
+ <div class="control"><label for="mode">METERING AREA</label><select id="mode"><option value="average">Average</option><option value="centre" selected>Centre-weighted</option><option value="spot">Spot (centre)</option></select></div>
+ <div class="control"><label for="calibration">CALIBRATION</label><select id="calibration"><option value="-2">−2 EV</option><option value="-1.5">−1.5 EV</option><option value="-1">−1 EV</option><option value="-.5">−0.5 EV</option><option value="0" selected>0 EV</option><option value=".5">+0.5 EV</option><option value="1">+1 EV</option><option value="1.5">+1.5 EV</option><option value="2">+2 EV</option></select></div>
+ <div class="control full"><label>EXPOSURE COMPENSATION</label><div class="comp-row"><span>−</span><input id="comp" type="range" min="-3" max="3" step=".3" value="0"><span>+</span><span class="comp-val" id="compOut">0.0 EV</span></div></div>
+</section>
+<div id="message">Allow camera access to begin metering. Best used in good, even light.</div>
+<p class="footer">Reflective camera-based estimate. Phone cameras apply automatic image processing, so this is not a calibrated incident or spot meter. Compare against a trusted meter or known exposure and adjust Calibration. Keep the camera pointed at the subject, not directly at the sun.</p>
+</main>
+<script>
+const video=document.getElementById('video'), canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
+const $=id=>document.getElementById(id);
+let stream=null,facing='environment',running=false,lastEV=null,raf=null;
+const apertures=[1,1.4,2,2.8,4,5.6,8,11,16,22,32];
+const shutters=[30,25,20,15,13,10,8,6,5,4,3,2.5,2,1.6,1.3,1,.8,.6,.5,.4,.3,.25,.2,.16,.125,.1,.08,.06,.05,.04,.03,.025,.02,.016,.0125,.01,.008,.006,.005,.004,.003,.0025,.002,.0016,.00125,.001,.0008,.000625,.0005,.0004,.0003125,.00025];
+function fmtShutter(t){if(t>=1)return `${Number.isInteger(t)?t:t.toFixed(1)}s`;return `1/${Math.round(1/t)}s`}
+function calc(){
+ const iso=+$('iso').value, N=+$('aperture').value, comp=+$('comp').value, cal=+$('calibration').value;
+ $('isoOut').textContent=iso; $('apertureOut').textContent='f/'+N;
+ if(lastEV===null){$('shutter').textContent='—';return}
+ // EV100 = measured EV at ISO100; exposure time = N² / (2^EV * ISO/100)
+ const ev=lastEV + Math.log2(iso/100) + comp + cal;
+ const t=N*N/Math.pow(2,ev);
+ let best=shutters.reduce((a,b)=>Math.abs(Math.log2(a/t))<Math.abs(Math.log2(b/t))?a:b,shutters[0]);
+ $('shutter').textContent=fmtShutter(best);
+ $('evReadout').textContent=`Scene estimate ${lastEV.toFixed(1)} EV100 · adjusted ${ev.toFixed(1)} EV`;
+ $('evDot').style.left=(50+Math.max(-2,Math.min(2,comp))*12.5)+'%';
+}
+function sample(){
+ if(!running||video.readyState<2){raf=requestAnimationFrame(sample);return}
+ const w=160,h=120;canvas.width=w;canvas.height=h;
+ ctx.drawImage(video,0,0,w,h);const d=ctx.getImageData(0,0,w,h).data;
+ const mode=$('mode').value;let sum=0,weight=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4, r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;
+  // Approximate linear luminance from gamma-encoded preview.
+  const lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
+  const lum=.2126*lin(r)+.7152*lin(g)+.0722*lin(b);
+  let wt=1;
+  const dx=(x-w/2)/(w/2),dy=(y-h/2)/(h/2),dist=dx*dx+dy*dy;
+  if(mode==='centre')wt=Math.exp(-dist*2.2)+.08;
+  if(mode==='spot')wt=dist<.09?1:0;
+  sum+=lum*wt;weight+=wt;
+ }
+ const avg=Math.max(.0001,sum/weight);
+ // Empirical mapping from preview luminance to approximate EV100; calibration adjusts this.
+ lastEV=Math.log2(avg*1000)+1.0;
+ calc();raf=requestAnimationFrame(sample);
+}
+async function start(){
+ try{
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}}});
+  video.srcObject=stream;await video.play();running=true;
+  $('previewFallback').style.display='none';$('status').textContent='LIVE METER';$('cameraBtn').textContent='Stop camera';$('message').textContent='Live estimate running. Aim at your subject and allow the reading to settle.';
+  cancelAnimationFrame(raf);sample();
+ }catch(e){$('message').textContent='Camera unavailable: '+(e.name==='NotAllowedError'?'permission denied. Allow camera access in your browser settings.':e.message);$('status').textContent='CAMERA OFF'}
+}
+function stop(){running=false;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;$('previewFallback').style.display='grid';$('status').textContent='CAMERA OFF';$('cameraBtn').textContent='Start camera';$('message').textContent='Camera stopped.'}
+$('cameraBtn').onclick=()=>running?stop():start();
+$('flipBtn').onclick=()=>{facing=facing==='environment'?'user':'environment';if(running)start()};
+['iso','aperture','mode','calibration','comp'].forEach(id=>$(id).addEventListener('input',()=>{$('compOut').textContent=(+$('comp').value).toFixed(1)+' EV';calc()}));
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if(!navigator.mediaDevices?.getUserMedia){$('cameraBtn').disabled=true;$('message').textContent='This browser does not support camera access. Open the app over HTTPS in Chrome.'}
+</script>
+</body></html>
